@@ -7,7 +7,7 @@
 
 @property (copy, nonatomic) NSString *reportText;
 @property (strong, nonatomic) UILabel *reportLabel;
-@property (strong, nonatomic) UIButton *copyButton;
+@property (strong, nonatomic) UIButton *clipboardButton;
 
 @end
 
@@ -36,15 +36,15 @@
     titleLabel.numberOfLines = 0;
     [self.view addSubview:titleLabel];
 
-    self.copyButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    self.copyButton.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.copyButton setTitle:@"Copy Diagnostics" forState:UIControlStateNormal];
-    [self.copyButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-    self.copyButton.titleLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
-    self.copyButton.backgroundColor = [UIColor colorWithRed:0.14 green:0.46 blue:0.92 alpha:1.0];
-    self.copyButton.layer.cornerRadius = 10.0;
-    [self.copyButton addTarget:self action:@selector(copyDiagnosticsTapped) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:self.copyButton];
+    self.clipboardButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.clipboardButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.clipboardButton setTitle:@"Copy Diagnostics" forState:UIControlStateNormal];
+    [self.clipboardButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    self.clipboardButton.titleLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
+    self.clipboardButton.backgroundColor = [UIColor colorWithRed:0.14 green:0.46 blue:0.92 alpha:1.0];
+    self.clipboardButton.layer.cornerRadius = 10.0;
+    [self.clipboardButton addTarget:self action:@selector(didTapCopyButton) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:self.clipboardButton];
 
     UIScrollView *scrollView = [[UIScrollView alloc] init];
     scrollView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -67,15 +67,15 @@
         [titleLabel.leadingAnchor constraintEqualToAnchor:safeArea.leadingAnchor constant:16.0],
         [titleLabel.trailingAnchor constraintEqualToAnchor:safeArea.trailingAnchor constant:-16.0],
 
-        [self.copyButton.bottomAnchor constraintEqualToAnchor:safeArea.bottomAnchor constant:-16.0],
-        [self.copyButton.leadingAnchor constraintEqualToAnchor:safeArea.leadingAnchor constant:16.0],
-        [self.copyButton.trailingAnchor constraintEqualToAnchor:safeArea.trailingAnchor constant:-16.0],
-        [self.copyButton.heightAnchor constraintEqualToConstant:48.0],
+        [self.clipboardButton.bottomAnchor constraintEqualToAnchor:safeArea.bottomAnchor constant:-16.0],
+        [self.clipboardButton.leadingAnchor constraintEqualToAnchor:safeArea.leadingAnchor constant:16.0],
+        [self.clipboardButton.trailingAnchor constraintEqualToAnchor:safeArea.trailingAnchor constant:-16.0],
+        [self.clipboardButton.heightAnchor constraintEqualToConstant:48.0],
 
         [scrollView.topAnchor constraintEqualToAnchor:titleLabel.bottomAnchor constant:12.0],
         [scrollView.leadingAnchor constraintEqualToAnchor:safeArea.leadingAnchor constant:16.0],
         [scrollView.trailingAnchor constraintEqualToAnchor:safeArea.trailingAnchor constant:-16.0],
-        [scrollView.bottomAnchor constraintEqualToAnchor:self.copyButton.topAnchor constant:-14.0],
+        [scrollView.bottomAnchor constraintEqualToAnchor:self.clipboardButton.topAnchor constant:-14.0],
 
         [self.reportLabel.topAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.topAnchor constant:14.0],
         [self.reportLabel.leadingAnchor constraintEqualToAnchor:scrollView.contentLayoutGuide.leadingAnchor constant:14.0],
@@ -85,13 +85,13 @@
     ]];
 }
 
-- (void)copyDiagnosticsTapped {
+- (void)didTapCopyButton {
     [UIPasteboard generalPasteboard].string = self.reportText ?: @"";
-    [self.copyButton setTitle:@"Copied!" forState:UIControlStateNormal];
+    [self.clipboardButton setTitle:@"Copied!" forState:UIControlStateNormal];
 
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        [weakSelf.copyButton setTitle:@"Copy Diagnostics" forState:UIControlStateNormal];
+        [weakSelf.clipboardButton setTitle:@"Copy Diagnostics" forState:UIControlStateNormal];
     });
 }
 
