@@ -131,12 +131,8 @@
     if (mtlDevice != nil) {
         [lines appendFormat:@"Name:           %@\n", mtlDevice.name];
         [lines appendFormat:@"Unified Memory: %@\n", mtlDevice.hasUnifiedMemory ? @"YES" : @"NO"];
-        if (@available(iOS 16.0, *)) {
-            double maxWorkingSetMB = (double)mtlDevice.recommendedMaxWorkingSetSize / (1024.0 * 1024.0);
-            [lines appendFormat:@"Max WorkingSet: %.0f MB\n", maxWorkingSetMB];
-        } else {
-            [lines appendString:@"Max WorkingSet: N/A (requires iOS 16.0+)\n"];
-        }
+        double maxBufferMB = (double)mtlDevice.maxBufferLength / (1024.0 * 1024.0);
+        [lines appendFormat:@"Max Buffer Len: %.0f MB\n", maxBufferMB];
 
         id<MTLCommandQueue> queue = [mtlDevice newCommandQueue];
         [lines appendFormat:@"Command Queue:  %@\n", queue != nil ? @"OK" : @"FAILED"];

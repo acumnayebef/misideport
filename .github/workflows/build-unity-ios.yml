@@ -105,7 +105,8 @@ jobs:
             exit 1
           fi
 
-          xcodebuild \
+          mkdir -p build
+          if ! xcodebuild \
             "${TARGET_ARGS[@]}" \
             -scheme "$SCHEME" \
             -configuration "$CONFIGURATION" \
@@ -121,7 +122,11 @@ jobs:
             AD_HOC_CODE_SIGNING_ALLOWED=NO \
             ENABLE_BITCODE=NO \
             DEAD_CODE_STRIPPING=YES \
-            build
+            build 2>&1 | tee build/xcodebuild.log; then
+            echo "=== Extracted Build Errors ==="
+            grep -E "(^|[[:space:]])(fatal )?error:" build/xcodebuild.log | tail -n 50 || true
+            exit 1
+          fi
 
       - name: Package unsigned IPA
         env:

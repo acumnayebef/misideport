@@ -27,6 +27,7 @@ targets:
         CODE_SIGN_IDENTITY: ""
         AD_HOC_CODE_SIGNING_ALLOWED: NO
         CLANG_ENABLE_OBJC_ARC: YES
+        CLANG_ENABLE_EXPLICIT_MODULES: NO
     dependencies:
       - sdk: UIKit.framework
       - sdk: Foundation.framework
