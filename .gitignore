@@ -1,0 +1,8 @@
+.DS_Store
+build/
+DerivedData/
+*.ipa
+*.xcarchive
+smoke-app/PortSmokeTest.xcodeproj/
+unity-xcode-export/build/
+unity-xcode-export/Pods/

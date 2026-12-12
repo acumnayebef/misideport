@@ -1,0 +1,153 @@
+name: Build Unity iOS Export IPA (iOS 15+)
+
+on:
+  workflow_dispatch:
+    inputs:
+      xcode_project_dir:
+        description: "Directory containing Unity's exported Xcode project"
+        required: true
+        default: "unity-xcode-export"
+        type: string
+      scheme:
+        description: "Xcode scheme to build"
+        required: true
+        default: "Unity-iPhone"
+        type: string
+      configuration:
+        description: "Build configuration"
+        required: true
+        default: "Release"
+        type: choice
+        options:
+          - Release
+          - Debug
+      min_ios_version:
+        description: "Minimum iOS deployment target"
+        required: true
+        default: "15.0"
+        type: string
+      ipa_name:
+        description: "Output IPA base filename (without -unsigned.ipa)"
+        required: true
+        default: "UnityPort-iOS15"
+        type: string
+      enable_file_sharing:
+        description: "Enable UIFileSharingEnabled and Documents in place"
+        required: true
+        default: true
+        type: boolean
+
+jobs:
+  build-unity-ios:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Validate export directory and restore executable bits
+        env:
+          XCODE_PROJECT_DIR: ${{ inputs.xcode_project_dir }}
+        run: |
+          set -euo pipefail
+          if [[ ! -d "$XCODE_PROJECT_DIR" ]]; then
+            echo "ERROR: Xcode project directory not found: $XCODE_PROJECT_DIR" >&2
+            echo "Export the Unity iOS Xcode project on Windows into '$XCODE_PROJECT_DIR' and push it first." >&2
+            exit 1
+          fi
+
+          find "$XCODE_PROJECT_DIR" -type f \( \
+            -name "*.sh" -o \
+            -name "MapFileParser.sh" -o \
+            -name "process_symbols.sh" -o \
+            -name "usymtool" \
+          \) -exec chmod +x {} +
+
+      - name: Install CocoaPods dependencies if Podfile exists
+        env:
+          XCODE_PROJECT_DIR: ${{ inputs.xcode_project_dir }}
+        run: |
+          set -euo pipefail
+          if [[ -f "$XCODE_PROJECT_DIR/Podfile" ]]; then
+            echo "Podfile detected, running pod install --repo-update..."
+            (
+              cd "$XCODE_PROJECT_DIR"
+              pod install --repo-update
+            )
+          else
+            echo "No Podfile found in $XCODE_PROJECT_DIR; skipping CocoaPods."
+          fi
+
+      - name: Build unsigned arm64 iOS app
+        env:
+          XCODE_PROJECT_DIR: ${{ inputs.xcode_project_dir }}
+          SCHEME: ${{ inputs.scheme }}
+          CONFIGURATION: ${{ inputs.configuration }}
+          MIN_IOS_VERSION: ${{ inputs.min_ios_version }}
+        run: |
+          set -euo pipefail
+          WORKSPACE="$(find "$XCODE_PROJECT_DIR" -maxdepth 1 -name "*.xcworkspace" -print -quit)"
+          PROJECT="$(find "$XCODE_PROJECT_DIR" -maxdepth 1 -name "*.xcodeproj" -print -quit)"
+
+          if [[ -n "$WORKSPACE" ]]; then
+            echo "Using workspace: $WORKSPACE"
+            TARGET_ARGS=(-workspace "$WORKSPACE")
+          elif [[ -n "$PROJECT" ]]; then
+            echo "Using project: $PROJECT"
+            TARGET_ARGS=(-project "$PROJECT")
+          else
+            echo "ERROR: Neither *.xcworkspace nor *.xcodeproj found at top level of '$XCODE_PROJECT_DIR'." >&2
+            exit 1
+          fi
+
+          xcodebuild \
+            "${TARGET_ARGS[@]}" \
+            -scheme "$SCHEME" \
+            -configuration "$CONFIGURATION" \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            IPHONEOS_DEPLOYMENT_TARGET="$MIN_IOS_VERSION" \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            ENABLE_BITCODE=NO \
+            DEAD_CODE_STRIPPING=YES \
+            build
+
+      - name: Package unsigned IPA
+        env:
+          CONFIGURATION: ${{ inputs.configuration }}
+          MIN_IOS_VERSION: ${{ inputs.min_ios_version }}
+          IPA_NAME: ${{ inputs.ipa_name }}
+          ENABLE_FILE_SHARING: ${{ inputs.enable_file_sharing }}
+        run: |
+          set -euo pipefail
+          PRODUCTS_DIR="build/DerivedData/Build/Products/${CONFIGURATION}-iphoneos"
+          APP_PATH="$(find "$PRODUCTS_DIR" -maxdepth 1 -name "*.app" -print -quit)"
+          if [[ -z "$APP_PATH" || ! -d "$APP_PATH" ]]; then
+            echo "ERROR: Built .app bundle not found in $PRODUCTS_DIR" >&2
+            ls -la "$PRODUCTS_DIR" || true
+            exit 1
+          fi
+
+          bash scripts/package-unsigned-ipa.sh \
+            "$APP_PATH" \
+            "dist/${IPA_NAME}-unsigned.ipa" \
+            "$MIN_IOS_VERSION" \
+            "$ENABLE_FILE_SHARING"
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.ipa_name }}-unsigned
+          path: dist/${{ inputs.ipa_name }}-unsigned.ipa
+          if-no-files-found: error

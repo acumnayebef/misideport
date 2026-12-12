@@ -1,0 +1,66 @@
+name: Build Smoke Test IPA (iOS 15+)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "smoke-app/**"
+      - "scripts/**"
+      - ".github/workflows/build-smoke-ipa.yml"
+
+jobs:
+  build-smoke-ipa:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen if missing
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: |
+          cd smoke-app
+          xcodegen generate
+
+      - name: Build unsigned arm64 iOS 15.0 app
+        run: |
+          xcodebuild \
+            -project smoke-app/PortSmokeTest.xcodeproj \
+            -scheme PortSmokeTest \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            ENABLE_BITCODE=NO \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          bash scripts/package-unsigned-ipa.sh \
+            build/DerivedData/Build/Products/Release-iphoneos/PortSmokeTest.app \
+            dist/PortSmokeTest-iOS15-unsigned.ipa \
+            15.0 \
+            true
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PortSmokeTest-iOS15-unsigned
+          path: dist/PortSmokeTest-iOS15-unsigned.ipa
+          if-no-files-found: error
